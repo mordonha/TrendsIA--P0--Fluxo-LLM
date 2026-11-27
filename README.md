@@ -1,5 +1,7 @@
 # Gerador de Roteiros Audiovisuais a partir de Textos Temáticos
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 > **Projeto PBL P0 — Primeiro Ciclo de Desenvolvimento com IA (LLM)**
 
 Aplicação em Python que utiliza a interface programática de um Modelo de Linguagem Grande (LLM) para extrair os pontos-chave de textos temáticos em Markdown (`.md`) e transformá-los em um roteiro estruturado pronto para gravação de conteúdo audiovisual.
