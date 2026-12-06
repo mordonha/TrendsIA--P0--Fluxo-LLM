@@ -1,16 +1,16 @@
-# Gerador de Roteiros Audiovisuais com LLM — P0 (Nível Básico)
+# Assistente de Roteiros Audiovisuais com LLM — P0 (Nível Básico)
 
-Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de interface programática para transformar informações extraídas de textos temáticos em um roteiro estruturado para gravação de conteúdo audiovisual.
+Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de interface programática para transformar temas, textos e diretrizes enviados pelo usuário em roteiros estruturados para gravação de conteúdo audiovisual.
 
-> **Tag da etapa:** `p0-basico`
+> **Branch:** `p0_basico` | **Tag da etapa:** `p0-basico`
 
 ---
 
 ## 1. Problema e Objetivo
 
 - **Pergunta motriz:** _Como fazer um modelo de linguagem resolver um problema real, do zero, sem depender de um tutorial passo a passo?_
-- **Problema:** Organizar e adaptar informações de textos temáticos em um formato prático para gravação de vídeos ou áudios.
-- **Solução (Nível Básico):** Primeiro fluxo funcional da aplicação em Python conectada ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK), empacotada para execução local ou via container Docker no ambiente da capacitação.
+- **Problema:** Creators e produtores de conteúdo precisam transformar temas de interesse ou textos base em roteiros organizados para gravação, adequando a linguagem ao público-alvo e ao tempo estimado de vídeo.
+- **Solução (Nível Básico):** Primeiro fluxo funcional da aplicação em Python conectada ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK). Ao abrir a interface (`Gradio`), o assistente já apresenta uma mensagem inicial orientando quais informações enviar (tema, público-alvo e tempo de vídeo) e encapsula a entrada do usuário em um prompt especializado de roteirização.
 
 ---
 
@@ -19,7 +19,7 @@ Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de inter
 ```text
 TrendsAI--Fluxo-LLM/
 ├── meu-chat/
-│   ├── app.py              # Aplicação Python com cliente OpenAI e interface Gradio
+│   ├── app.py              # Aplicação Python com prompt de roteirização e interface Gradio
 │   ├── Dockerfile          # Definição da imagem Docker para execução no ambiente Devel
 │   └── requirements.txt    # Dependências declaradas do projeto (gradio, openai)
 ├── .gitignore              # Exclusão de ambientes virtuais (.venv) e artefatos pesados (*.tar)
@@ -27,7 +27,7 @@ TrendsAI--Fluxo-LLM/
 └── README.md               # Documentação do projeto
 ```
 
-_(Nota: Na evolução para o Nível Intermediário, o código será modularizado em componentes com responsabilidades separadas — entrada, configuração, preparação do prompt, chamada ao modelo e tratamento da resposta — além de tratamento explícito de erros.)_
+_(Nota: Na evolução para o Nível Intermediário, o código será modularizado em arquivos separados por responsabilidade — configuração, leitura de arquivos `.md`, construção de prompt, cliente LLM e interface — além de tratamento explícito de erros.)_
 
 ---
 
@@ -82,26 +82,32 @@ No portal da plataforma (`Devel LLM Portal`), envie o arquivo `.tar` informando 
 
 ## 5. Como Usar (Exemplo Básico)
 
-1. Abra a interface da aplicação no navegador.
-2. Envie um texto temático acompanhado da solicitação de roteirização, por exemplo:
-   > _"Extraia as principais ideias do texto abaixo e organize um roteiro para gravação de conteúdo audiovisual com abertura, tópicos principais e encerramento: [cole aqui o texto temático]"_
-3. A aplicação encaminha a solicitação ao modelo `qwen3.5:9b-q4_K_M` e exibe o roteiro estruturado como resposta.
+1. Abra a interface da aplicação no navegador (`Assistente de Roteiros Audiovisuais — P0 Básico`).
+2. Leia a mensagem inicial de orientação do assistente e envie uma solicitação informando **tema**, **público-alvo** e **tempo estimado de vídeo** (opcionalmente acompanhada de um texto base), por exemplo:
+   > _"Tema: Introdução à qualidade de dados em pipelines analíticos. Público-alvo: iniciantes em engenharia de dados. Tempo de vídeo: 2 minutos."_
+3. A função `montar_prompt_roteiro` prepara a instrução de roteirização e `answer` envia a solicitação ao modelo `qwen3.5:9b-q4_K_M`, retornando um roteiro estruturado com:
+   - **Abertura / Gancho**
+   - **Desenvolvimento em tópicos**
+   - **Encerramento**
 
 ---
 
 ## 6. Decisões Técnicas da Etapa Básica
 
-- **Compatibilidade com o ambiente institucional:** Uso do cliente `openai.OpenAI` apontando para o endpoint interno (`https://llm-internal.softex:9001/v1`) com `verify=False` no cliente HTTP devido ao certificado SSL autogerado do servidor da capacitação.
-- **Interface de acesso no container:** Adoção do `Gradio` escutando em `0.0.0.0:8080` para permitir acesso via porta publicada no Devel LLM Portal.
-- **Controle de artefatos no Git:** Exclusão de arquivos `.tar` via `.gitignore` para manter o repositório leve e dentro dos limites do GitHub.
+- **Fluxo orientado sem árvore de decisão:** Uso do parâmetro `value` no `gr.Chatbot` para exibir uma saudação orientadora (`MENSAGEM_INICIAL`) logo na abertura da tela, garantindo que a primeira mensagem com `role: "user"` ocorra apenas após a entrada do usuário.
+- **Especialização da entrada via função dedicada (`montar_prompt_roteiro`):** Encapsula a solicitação do usuário com instruções claras de papel e estrutura de roteiro audiovisual, mantendo o `app.py` enxuto e legível em arquivo único nesta etapa.
+- **Compatibilidade com o ambiente institucional:** Uso do cliente `openai.OpenAI` apontando para o endpoint interno (`https://llm-internal.softex:9001/v1`) com `verify=False` (certificado SSL autogerado) e `timeout=300` segundos.
+- **Interface de acesso no container:** Adoção do `Gradio` escutando em `0.0.0.0:8080` para compatibilidade com o mapeamento de porta do Devel LLM Portal.
+- **Controle de artefatos no Git:** Exclusão de arquivos `.tar` e `.venv` via `.gitignore` para manter o repositório limpo e dentro dos limites do GitHub.
 
 ---
 
 ## 7. Checklist do Nível Básico (`p0-basico`)
 
 - [x] Aplicação Python funcional integrada a um LLM via interface programática
+- [x] Prompt especializado e orientação inicial ao usuário implementados no `app.py`
 - [x] Dependências declaradas (`requirements.txt` / `Dockerfile`)
-- [x] Repositório versionado no GitHub
+- [x] Repositório versionado no GitHub (`p0_basico`)
 - [ ] Evidência de execução com entrada válida e resposta útil registrada
 - [ ] Tag `p0-basico` criada no repositório
 
@@ -109,5 +115,5 @@ No portal da plataforma (`Devel LLM Portal`), envie o arquivo `.tar` informando 
 
 ## 8. Próximos Passos (Evolução Incremental)
 
-- **Nível Intermediário (`p0-intermediario`):** Separar responsabilidades do código, externalizar configurações com `.env.example`, implementar tratamento de erros (entrada vazia, falha de comunicação, timeout, resposta inesperada) e documentar casos de sucesso e falha via Pull Request.
+- **Nível Intermediário (`p0-intermediario`):** Modularizar o código por responsabilidades (entrada, leitura de `.md`, configuração, preparação de prompt, cliente LLM e tratamento de resposta), adicionar suporte a entrada de arquivos `.md` e modo CLI, externalizar variáveis com `.env.example`, implementar tratamento de erros e integrar via Pull Request.
 - **Nível Avançado (`p0-avancado`):** Permitir parametrização externa do modelo/geração, registrar logs sem expor dados sensíveis, adicionar testes automatizados sem chamada real à LLM e validar a reprodutibilidade em ambiente limpo.
