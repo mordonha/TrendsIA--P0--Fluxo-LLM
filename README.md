@@ -12,6 +12,8 @@ Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de inter
 - **Problema:** Creators e produtores de conteúdo precisam transformar temas de interesse ou textos base em roteiros organizados para gravação, adequando a linguagem ao público-alvo e ao tempo estimado de vídeo.
 - **Solução (Nível Básico):** Primeiro fluxo funcional da aplicação em Python conectada ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK). Ao abrir a interface (`Gradio`), o assistente já apresenta uma mensagem inicial orientando quais informações enviar (tema, público-alvo e tempo de vídeo) e encapsula a entrada do usuário em um prompt especializado de roteirização.
 
+![p0_basico_screenshoot](resources/p0_basico_screenshoot.png)
+
 ---
 
 ## 2. Estrutura Atual do Repositório
@@ -23,6 +25,8 @@ TrendsAI--Fluxo-LLM/
 │   ├── Dockerfile          # Definição da imagem Docker para execução no ambiente Devel
 │   └── requirements.txt    # Dependências declaradas do projeto (gradio, openai)
 ├── .gitignore              # Exclusão de ambientes virtuais (.venv) e artefatos pesados (*.tar)
+├──  resources/
+│   ├── p0_basico*.png      # Captura de tela de resposta útil do modelo
 ├── LICENSE                 # Licença do projeto
 └── README.md               # Documentação do projeto
 ```
