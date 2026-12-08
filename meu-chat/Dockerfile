@@ -1,4 +1,7 @@
 FROM python:3.12-slim
-RUN pip install --no-cache-dir gradio==6.32.0 openai==3.50.0
-COPY app.py /app/app.py
+WORKDIR /app
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+COPY app.py config.py md_loader.py prompt_builder.py llm_client.py /app/
+
 CMD ["python", "-u", "/app/app.py"]

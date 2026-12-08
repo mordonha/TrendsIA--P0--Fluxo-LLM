@@ -1,56 +1,70 @@
-# Dependências instaladas no ambiente virtual isolado (.venv)
+"""Interface web com Gradio para geração de roteiros audiovisuais a partir de .md."""
+
 import gradio as gr
-import openai
 
-# Cliente configurado para falar com o endpoint do Devel via interface compatível com OpenAI
-client = openai.OpenAI(
-  base_url = 'https://llm-internal.softex:9001/v1',
-  api_key = 'anything',
-  http_client = openai.DefaultHttpxClient(verify = False),  # Certificado autogerado no ambiente interno exige verify=False
-  timeout = 300,  # Espera de até 5 min para respostas mais longas do modelo
-)
-
-# Mensagem inicial de apresentação e orientação exibida ao abrir a interface
-# Mantém o fluxo como um pseudo-chat focado no problema do usuário
-MENSAGEM_INICIAL = (
-  'Olá! Serei seu assistente de roteiros para seu trabalho de creator content. '
-  'Escreva um tema do conhecimento de interesse, seu público-alvo e o tempo de '
-  'vídeo para que eu possa ajudar na elaboração do roteiro.'
-)
+from config import ConfigError, load_config
+from llm_client import LLMServiceError, generate_script_from_messages
+from md_loader import InputValidationError, load_markdown_input
+from prompt_builder import build_script_messages
 
 
-def montar_prompt_roteiro(question):
-  """Monta o prompt instruindo o modelo a atuar como roteirista para creators."""
-  return (
-    'Você é um assistente de criação de roteiros audiovisuais para creators. '
-    'Com base na solicitação do usuário (tema, público-alvo e tempo estimado de vídeo), '
-    'estruture um roteiro claro com abertura/gancho, desenvolvimento em tópicos e encerramento.\n\n'
-    f'Solicitação do usuário: {question}'
-  )
+def generate_audiovisual_script(md_file: str | None, raw_markdown_text: str, extra_instructions: str) -> str:
+    """Orquestra validação, montagem de prompt e chamada ao LLM para a interface Gradio."""
+    try:
+        config = load_config()
+        md_content = load_markdown_input(md_file, raw_markdown_text)
+        messages = build_script_messages(md_content, extra_instructions)
+        return generate_script_from_messages(config, messages)
+    except (ConfigError, InputValidationError, LLMServiceError) as exc:
+        return f"⚠️ Não foi possível gerar o roteiro: {exc}"
+    except Exception:
+        return "⚠️ Ocorreu uma falha inesperada ao processar sua solicitação."
 
 
-def answer(question, history):
-  """Envia a solicitação formatada ao modelo e retorna o texto do roteiro gerado."""
-  prompt_pronto = montar_prompt_roteiro(question)
-  response = client.chat.completions.create(
-    model = 'qwen3.5:9b-q4_K_M',
-    messages = [{'role': 'user', 'content': prompt_pronto}]
-  )
-  return response.choices[0].message.content
+def build_interface() -> gr.Blocks:
+    """Constrói e retorna a interface Gradio."""
+    with gr.Blocks(title="Assistente de Roteiros Audiovisuais — P0 Intermediário") as demo:
+        gr.Markdown("# Assistente de Roteiros Audiovisuais a partir de `.md`")
+        gr.Markdown(
+            "Envie um arquivo `.md` temático (ou cole o conteúdo em Markdown) e informe "
+            "diretrizes opcionais como público-alvo e tempo de vídeo."
+        )
+
+        with gr.Row():
+            md_file = gr.File(label="Arquivo temático (.md)", file_types=[".md"], type="filepath")
+            extra_instructions = gr.Textbox(
+                label="Diretrizes adicionais (público-alvo, tempo de vídeo, tom)",
+                placeholder="Ex.: Público iniciante em dados, vídeo de até 2 minutos, tom didático.",
+                lines=3,
+            )
+
+        raw_markdown_text = gr.Textbox(
+            label="Ou cole o texto temático (.md) aqui",
+            placeholder="# Título do Tema\n\n- Ponto 1...\n- Ponto 2...",
+            lines=8,
+        )
+
+        submit_btn = gr.Button("Gerar roteiro", variant="primary")
+        output_box = gr.Markdown(label="Roteiro gerado")
+
+        submit_btn.click(
+            fn=generate_audiovisual_script,
+            inputs=[md_file, raw_markdown_text, extra_instructions],
+            outputs=output_box,
+        )
+
+    return demo
 
 
-# Inicia a interface Gradio populando o Chatbot com a mensagem inicial do assistente
-gr.ChatInterface(
-  fn = answer,
-  title = 'Assistente de Roteiros Audiovisuais — P0 Básico',
-  chatbot = gr.Chatbot(
-    value = [{'role': 'assistant', 'content': MENSAGEM_INICIAL}],
-    show_label = False,
-    buttons = []
-  )
-).launch(
-  server_name = '0.0.0.0',  # Permite acesso externo quando rodar dentro do container
-  server_port = 8080,  # Porta esperada pelo container no portal
-  theme = gr.themes.Soft(),
-  footer_links = []
-)
+if __name__ == "__main__":
+    try:
+        initial_cfg = load_config()
+        server_name = initial_cfg.server_name
+        server_port = initial_cfg.server_port
+    except ConfigError as exc:
+        print(f"Aviso de configuração na inicialização: {exc}")
+        server_name = "0.0.0.0"
+        server_port = 8080
+
+    app = build_interface()
+    app.launch(server_name=server_name, server_port=server_port)

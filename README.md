@@ -21,14 +21,22 @@ Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de inter
 ```text
 TrendsAI--Fluxo-LLM/
 ├── meu-chat/
-│   ├── app.py              # Aplicação Python com prompt de roteirização e interface Gradio
-│   ├── Dockerfile          # Definição da imagem Docker para execução no ambiente Devel
-│   └── requirements.txt    # Dependências declaradas do projeto (gradio, openai)
-├── .gitignore              # Exclusão de ambientes virtuais (.venv) e artefatos pesados (*.tar)
+│   ├── amostras/
+│   │   └── exemplo_tema.md   # Texto temático de exemplo para teste
+│   ├── app.py                # Interface Gradio (upload .md / texto + instruções)
+│   ├── cli.py                # Interface via terminal (linha de comando)
+│   ├── config.py             # Carregamento e validação de variáveis de ambiente
+│   ├── md_loader.py          # Leitura e validação de arquivos .md e texto
+│   ├── prompt_builder.py     # Construção do prompt de roteiro audiovisual
+│   ├── llm_client.py         # Cliente OpenAI-compatible + tratamento de erros
+│   ├── .env.example          # Modelo de variáveis de ambiente
+│   ├── Dockerfile            # Empacotamento Docker atualizado
+│   └── requirements.txt      # Dependências declaradas
+├── .gitignore                # Ignora .env, .venv, *.tar e __pycache__
 ├──  resources/
-│   ├── p0_basico*.png      # Captura de tela de resposta útil do modelo
-├── LICENSE                 # Licença do projeto
-└── README.md               # Documentação do projeto
+│   ├── p0_basico*.png        # Captura de tela de resposta útil do modelo
+├── LICENSE
+└── README.md
 ```
 
 _(Nota: Na evolução para o Nível Intermediário, o código será modularizado em arquivos separados por responsabilidade — configuração, leitura de arquivos `.md`, construção de prompt, cliente LLM e interface — além de tratamento explícito de erros.)_
