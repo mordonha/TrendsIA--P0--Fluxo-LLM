@@ -1,6 +1,6 @@
-# Assistente de Roteiros Audiovisuais com LLM — P0 (Nível Básico)
+# Assistente de Roteiros Audiovisuais com LLM — P0 (Nível Intermediário)
 
-Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de interface programática para transformar temas, textos e diretrizes enviados pelo usuário em roteiros estruturados para gravação de conteúdo audiovisual.
+Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de interface programática para transformar notas temáticas em Markdown (`.md`) ou texto direto, combinadas a diretrizes do criador, em roteiros estruturados para gravação de conteúdo audiovisual.
 
 > **Branch:** `p0_intermediario` | **Tag da etapa:** `p0-intermediario`
 
@@ -9,127 +9,292 @@ Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de inter
 ## 1. Problema e Objetivo
 
 - **Pergunta motriz:** _Como fazer um modelo de linguagem resolver um problema real, do zero, sem depender de um tutorial passo a passo?_
-- **Problema:** Creators e produtores de conteúdo precisam transformar temas de interesse ou textos base em roteiros organizados para gravação, adequando a linguagem ao público-alvo e ao tempo estimado de vídeo.
-- **Solução (Nível Básico):** Primeiro fluxo funcional da aplicação em Python conectada ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK). Ao abrir a interface (`Gradio`), o assistente já apresenta uma mensagem inicial orientando quais informações enviar (tema, público-alvo e tempo de vídeo) e encapsula a entrada do usuário em um prompt especializado de roteirização.
-
-![p0_basico_screenshoot](resources/p0_basico_screenshoot.png)
-
-- **Solução (Nível Intermediário):**
+- **Problema:** Creators e produtores de conteúdo precisam converter anotações de estudo e textos temáticos (`.md`) em roteiros organizados para gravação, adequando linguagem, estrutura narrativa e duração ao público-alvo.
+- **Por que utilizar um LLM:** A extração dos pontos centrais, reorganização didática e adaptação de tom e duração exigem síntese semântica e reescrita contextual — tarefas que não podem ser resolvidas apenas com regras fixas ou expressões regulares.
+- **Evolução da Solução:**
+  - **Nível Básico (`p0-basico`):** Primeiro fluxo funcional em `app.py` conectado ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK) e interface `Gradio`.
+  - **Nível Intermediário (`p0-intermediario`):** Modularização completa por responsabilidades (`config.py`, `md_loader.py`, `prompt_builder.py`, `llm_client.py`, `cli.py` e `app.py`), suporte nativo a leitura/validação de arquivos `.md`, dualidade de interfaces (**Web via Gradio** e **Terminal via CLI**), externalização de configurações (`.env.example`) e tratamento controlado de erros de entrada, configuração, rede e resposta do modelo.
 
 ---
 
-## 2. Estrutura Atual do Repositório
+## 2. Estrutura do Repositório
 
 ```text
 TrendsAI--Fluxo-LLM/
 ├── meu-chat/
 │   ├── amostras/
-│   │   └── exemplo_tema.md   # Texto temático de exemplo para teste
-│   ├── app.py                # Interface Gradio (upload .md / texto + instruções)
-│   ├── cli.py                # Interface via terminal (linha de comando)
-│   ├── config.py             # Carregamento e validação de variáveis de ambiente
-│   ├── md_loader.py          # Leitura e validação de arquivos .md e texto
-│   ├── prompt_builder.py     # Construção do prompt de roteiro audiovisual
-│   ├── llm_client.py         # Cliente OpenAI-compatible + tratamento de erros
-│   ├── .env.example          # Modelo de variáveis de ambiente
-│   ├── Dockerfile            # Empacotamento Docker atualizado
-│   └── requirements.txt      # Dependências declaradas
+│   │   └── exemplo_tema.md   # Nota temática em Markdown de exemplo para testes
+│   ├── app.py                # Interface web Gradio (upload .md / texto + diretrizes)
+│   ├── cli.py                # Interface via terminal (linha de comando com argparse)
+│   ├── config.py             # Carregamento e validação de variáveis de ambiente (.env)
+│   ├── md_loader.py          # Leitura e validação de arquivos .md e texto direto
+│   ├── prompt_builder.py     # Construção das mensagens estruturadas (system + user)
+│   ├── llm_client.py         # Cliente OpenAI-compatible e tratamento controlado de falhas
+│   ├── .env.example          # Modelo de configuração de ambiente
+│   ├── Dockerfile            # Definição da imagem Docker (linux/amd64) para o portal Devel
+│   └── requirements.txt      # Fonte da verdade das dependências Python do projeto
+├── resources/
+│   ├── p0_basico*.png        # Capturas de evidência do Nível Básico
+│   └── p0_intermediario*.png # Capturas de evidência do Nível Intermediário (Web e CLI)
 ├── .gitignore                # Ignora .env, .venv, *.tar e __pycache__
-├──  resources/
-│   ├── p0_basico*.png        # Captura de tela de resposta útil do modelo
-├── LICENSE
-└── README.md
+├── LICENSE                   # Licença do projeto
+└── README.md                 # Documentação principal
 ```
 
-_(Nota: Na evolução para o Nível Intermediário, o código será modularizado em arquivos separados por responsabilidade — configuração, leitura de arquivos `.md`, construção de prompt, cliente LLM e interface — além de tratamento explícito de erros.)_
+---
 
-_(Nota: Na evolução para o Nível Avançado, ....)_
+## 3. Arquitetura e Fluxo de Execução entre os Módulos
+
+A solução foi dividida em componentes desacoplados para que tanto a interface web (`app.py`) quanto a interface de linha de comando (`cli.py`) compartilhem exatamente a mesma regra de negócio, validação e tratamento de erros:
+
+```text
+                    ┌──────────────────┐      ┌──────────────────┐
+                    │   Interface Web  │      │  Interface CLI   │
+                    │     (app.py)     │      │     (cli.py)     │
+                    └────────┬─────────┘      └────────┬─────────┘
+                             │                         │
+                             └────────────┬────────────┘
+                                          ▼
+                             ┌─────────────────────────┐
+                             │        config.py        │
+                             │  Lê e valida .env / env │
+                             └────────────┬────────────┘
+                                          ▼
+                             ┌─────────────────────────┐
+                             │      md_loader.py       │
+                             │ Valida extensão (.md) e │
+                             │ extrai conteúdo textual │
+                             └────────────┬────────────┘
+                                          ▼
+                             ┌─────────────────────────┐
+                             │    prompt_builder.py    │
+                             │ Monta mensagens system  │
+                             │ e user com diretrizes   │
+                             └────────────┬────────────┘
+                                          ▼
+                             ┌─────────────────────────┐
+                             │      llm_client.py      │
+                             │ Chama API OpenAI-compat │
+                             │ e trata erros/respostas │
+                             └────────────┬────────────┘
+                                          ▼
+                             ┌─────────────────────────┐
+                             │       Modelo LLM        │
+                             │  (Institucional / API)  │
+                             └────────────┬────────────┘
+                                          ▼
+                             Roteiro Audiovisual Estruturado
+```
+
+### Papel de cada módulo `.py`
+
+| Módulo              | Responsabilidade na Solução                                                                                                                                                                                                                                       |
+| :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.py`         | Carrega variáveis de ambiente (via `os.getenv` e `python-dotenv`), valida obrigatoriedade (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) e tipos (`LLM_TIMEOUT`, `GRADIO_SERVER_PORT`), lançando `ConfigError` em caso de ausência ou valor inválido.               |
+| `md_loader.py`      | Recebe o caminho de um arquivo `.md` (ou texto direto de fallback), verifica existência, extensão `.md` e conteúdo não vazio, lançando `InputValidationError` quando inválido.                                                                                    |
+| `prompt_builder.py` | Combina o `SYSTEM_PROMPT` (papel de roteirista audiovisual) com o conteúdo Markdown extraído e as diretrizes opcionais do usuário (público-alvo, duração, tom), estruturando a lista de mensagens `[{"role": "system", ...}, {"role": "user", ...}]`.             |
+| `llm_client.py`     | Instancia o cliente HTTP (`httpx`) e `openai.OpenAI`, envia a requisição ao modelo e converte falhas de autenticação, timeout, conexão, status HTTP ou respostas vazias/malformadas em `LLMServiceError`.                                                         |
+| `cli.py`            | Ponto de entrada via terminal (`argparse`). Orquestra o fluxo completo (`config` → `md_loader` → `prompt_builder` → `llm_client`), permite salvar a saída em arquivo `.md` (`-o`) e encerra com códigos de saída padronizados (`0` sucesso, `1` erro controlado). |
+| `app.py`            | Ponto de entrada da interface web (`Gradio`). Permite upload de arquivo `.md` ou colagem de texto, exibe o roteiro formatado em Markdown e apresenta avisos amigáveis quando ocorrem exceções controladas.                                                        |
 
 ---
 
-## 3. Pré-requisitos e Dependências
+## 4. Pré-requisitos e Dependências
 
-- Python 3.12+ (ou Docker para execução em container)
-- Acesso à rede interna onde o servidor LLM está hospedado (`https://llm-internal.softex:9001/v1`)
-- Bibliotecas Python declaradas em `requirements.txt`:
+- **Python 3.12+** (para execução local em ambiente virtual) ou **Docker** (para empacotamento e execução no Devel LLM Portal).
+- **Acesso a um endpoint compatível com OpenAI:**
+  - _Ambiente institucional (container no Devel LLM Portal):_ `https://llm-internal.softex:9001/v1` com o modelo `qwen3.5:9b-q4_K_M`.
+  - _Ambiente local externo (opcional para testes via CLI):_ qualquer endpoint compatível com o padrão OpenAI (como a API do Gemini via Google AI Studio), bastando ajustar as variáveis no `.env` local.
+- **Dependências declaradas em `meu-chat/requirements.txt`:**
   - `gradio==6.32.0`
   - `openai==3.50.0`
+  - `httpx`
+  - `python-dotenv`
 
 ---
 
-## 4. Instalação e Execução
+## 5. Instalação e Configuração
 
-### Opção A — Execução local com ambiente virtual (`venv`)
+### 5.1. Preparação do ambiente virtual (`venv`)
 
 ```bash
 # 1. Acesse a pasta da aplicação
 cd meu-chat
 
-# 2. Crie e ative o ambiente virtual
+# 2. Crie o ambiente virtual
 python -m venv .venv
-source .venv/bin/activate        # Linux/macOS/WSL
+
+# 3. Ative o ambiente virtual
+source .venv/bin/activate        # Linux / macOS / WSL
 # source .venv/Scripts/activate  # Git Bash (Windows)
 
-# 3. Instale as dependências
+# 4. Instale as dependências
 pip install -r requirements.txt
 
-# 4. Execute a aplicação
+# (Para sair do ambiente virtual ao finalizar, execute: deactivate)
+```
+
+### 5.2. Configuração das variáveis de ambiente (`.env`)
+
+Copie o arquivo modelo `.env.example` para `.env` dentro de `meu-chat/` (o arquivo `.env` está listado no `.gitignore` e **nunca** deve ser versionado):
+
+```bash
+cp .env.example .env
+```
+
+Conteúdo padrão do `.env.example`:
+
+```env
+LLM_BASE_URL=[https://llm-internal.softex:9001/v1](https://llm-internal.softex:9001/v1)
+LLM_API_KEY=anything
+LLM_MODEL=qwen3.5:9b-q4_K_M
+LLM_TIMEOUT=300
+LLM_VERIFY_SSL=false
+GRADIO_SERVER_NAME=0.0.0.0
+GRADIO_SERVER_PORT=8080
+```
+
+> **Nota para testes locais fora da rede institucional:** O host `llm-internal.softex` é acessível apenas de dentro do container no Devel LLM Portal. Para testar o `cli.py` localmente na sua máquina, altere `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` e `LLM_VERIFY_SSL=true` no seu `.env` local apontando para um endpoint compatível com OpenAI (ex.: Google AI Studio / Gemini).
+
+---
+
+## 6. Execução
+
+### Opção A — Via Terminal (`cli.py`)
+
+Com o ambiente virtual `.venv` ativado dentro de `meu-chat/`:
+
+```bash
+# Gerar roteiro a partir de um arquivo .md e exibir no terminal
+python cli.py -a amostras/exemplo_tema.md -i "Público iniciante, vídeo de 2 minutos"
+
+# Gerar roteiro e salvar a saída em um novo arquivo .md
+python cli.py -a amostras/exemplo_tema.md -i "Tom didático, 90 segundos" -o saida_roteiro.md
+
+# Gerar roteiro passando texto direto (sem arquivo)
+python cli.py -t "# Qualidade de Dados\n- Completude\n- Consistência" -i "Vídeo curto de 1 minuto"
+```
+
+### Opção B — Via Interface Web (`app.py`)
+
+```bash
 python app.py
 ```
 
-Após iniciar, a interface ficará disponível localmente em `http://localhost:8080`.
+Acesse no navegador: `http://localhost:8080`.
 
-### Opção B — Execução via Docker (Devel LLM Portal)
+### Opção C — Empacotamento e Execução via Docker (Devel LLM Portal)
 
 ```bash
-# 1. Acesse a pasta da aplicação
+# 1. Na pasta meu-chat, gere a imagem para linux/amd64
 cd meu-chat
+docker build --platform linux/amd64 -t seuidentificador:latest .
 
-# 2. Gere a imagem Docker
-docker build -t seuidentificador:latest .
-
-# 3. Exporte a imagem para arquivo .tar (não versionar no Git)
-docker save --output seuidentificador.tar seuidentificador:latest
+# 2. Exporte a imagem para arquivo .tar (ignorado pelo Git via .gitignore)
+docker save --platform linux/amd64 -o seuidentificador.tar seuidentificador:latest
 ```
 
-No portal da plataforma (`Devel LLM Portal`), envie o arquivo `.tar` informando a porta interna `8080` e inicie o container.
+No **Devel LLM Portal**:
+
+1. Envie o arquivo `.tar` gerado.
+2. Informe a **Porta do container:** `8080`.
+3. Preencha o campo **Variáveis de ambiente** com as chaves do `.env.example` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_TIMEOUT`, `LLM_VERIFY_SSL`).
 
 ---
 
-## 5. Como Usar (Exemplo Básico)
+## 7. Exemplos de Entrada, Saída e Tratamento de Erros
 
-1. Abra a interface da aplicação no navegador (`Assistente de Roteiros Audiovisuais — P0 Básico`).
-2. Leia a mensagem inicial de orientação do assistente e envie uma solicitação informando **tema**, **público-alvo** e **tempo estimado de vídeo** (opcionalmente acompanhada de um texto base), por exemplo:
-   > _"Tema: Introdução à qualidade de dados em pipelines analíticos. Público-alvo: iniciantes em engenharia de dados. Tempo de vídeo: 2 minutos."_
-3. A função `montar_prompt_roteiro` prepara a instrução de roteirização e `answer` envia a solicitação ao modelo `qwen3.5:9b-q4_K_M`, retornando um roteiro estruturado com:
-   - **Abertura / Gancho**
-   - **Desenvolvimento em tópicos**
-   - **Encerramento**
+### Exemplo de Entrada (`amostras/exemplo_tema.md`)
+
+```markdown
+# Comandos Básicos de Navegação no Terminal Bash
+
+- `pwd`: mostra o diretório atual em que o usuário está.
+- `whoami`: exibe o nome do usuário logado na sessão.
+- `ls` e `ls -a`: listam arquivos visíveis e ocultos do diretório.
+- `cd`: permite navegar entre pastas (`/`, `~`, `..`, `../..`).
+```
+
+**Comando executado:**
+
+```bash
+python cli.py -a amostras/exemplo_tema.md -i "Público iniciante, vídeo de 2 minutos"
+```
+
+### Exemplo de Saída Gerada (Trecho)
+
+```markdown
+### Bloco 3: Desenvolvimento — Movimentação com `cd` (01:05 - 01:45)
+
+- **Áudio (Fala do Criador):**
+  "Agora que já sabemos nos localizar e listar arquivos, vamos nos mover com o comando `cd`.
+  Para entrar em uma pasta específica, usamos `cd` e o nome do diretório..."
+
+- **Vídeo (Apoio Visual):**
+  - [Gravação de tela do terminal]:
+    - Digita `cd <nome_da_pasta>`
+    - Digita `cd /` (letreiro: _Raiz do sistema_)
+    - Digita `cd ~` (letreiro: _Diretório Home_)
+    - Digita `cd ..` e depois `cd ../..` com setas animadas na lateral.
+
+### Bloco 4: Encerramento e Chamada para Ação (01:45 - 02:00)
+
+- **Áudio (Fala do Criador):**
+  "Dominar `pwd`, `whoami`, `ls` e o `cd` é o primeiro grande passo para o seu fluxo de trabalho no terminal Bash..."
+```
+
+### Cenários de Falha Controlada Validados
+
+| Cenário Testado                 | Comando / Ação                                                                       | Comportamento Obtido                                                                                      |
+| :------------------------------ | :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| **Entrada vazia**               | `python cli.py`                                                                      | Encerra com código `1`: `Erro: Entrada vazia: informe um arquivo .md ou escreva um texto temático.`       |
+| **Arquivo `.md` inexistente**   | `python cli.py -a amostras/nao_existe.md`                                            | Encerra com código `1`: `Erro: Arquivo não encontrado: 'amostras/nao_existe.md'.`                         |
+| **Extensão inválida**           | `python cli.py -a requirements.txt`                                                  | Encerra com código `1`: `Erro: Extensão inválida ('.txt'). Envie um arquivo .md.`                         |
+| **Credencial ausente**          | `LLM_API_KEY="" python cli.py -a amostras/exemplo_tema.md`                           | Encerra com código `1`: `Erro: Credencial ausente: defina LLM_API_KEY no ambiente ou arquivo .env.`       |
+| **Falha de comunicação / host** | `LLM_BASE_URL="https://127.0.0.1:9999/v1" python cli.py -a amostras/exemplo_tema.md` | Encerra com código `1`: `Erro: Falha de comunicação com o servidor LLM. Verifique a rede e LLM_BASE_URL.` |
+| **Resposta vazia do modelo**    | Envio de arquivo `.md` muito extenso ao modelo institucional                         | Interceptado por `llm_client.py`: `Erro: O modelo retornou uma resposta vazia.`                           |
 
 ---
 
-## 6. Decisões Técnicas da Etapa Básica
+## 8. Limitações Conhecidas
 
-- **Fluxo orientado sem árvore de decisão:** Uso do parâmetro `value` no `gr.Chatbot` para exibir uma saudação orientadora (`MENSAGEM_INICIAL`) logo na abertura da tela, garantindo que a primeira mensagem com `role: "user"` ocorra apenas após a entrada do usuário.
-- **Especialização da entrada via função dedicada (`montar_prompt_roteiro`):** Encapsula a solicitação do usuário com instruções claras de papel e estrutura de roteiro audiovisual, mantendo o `app.py` enxuto e legível em arquivo único nesta etapa.
-- **Compatibilidade com o ambiente institucional:** Uso do cliente `openai.OpenAI` apontando para o endpoint interno (`https://llm-internal.softex:9001/v1`) com `verify=False` (certificado SSL autogerado) e `timeout=300` segundos.
-- **Interface de acesso no container:** Adoção do `Gradio` escutando em `0.0.0.0:8080` para compatibilidade com o mapeamento de porta do Devel LLM Portal.
-- **Controle de artefatos no Git:** Exclusão de arquivos `.tar` e `.venv` via `.gitignore` para manter o repositório limpo e dentro dos limites do GitHub.
+- **Sensibilidade ao tamanho de arquivos `.md` muito grandes no modelo institucional:** Ao submeter notas Markdown muito extensas ao modelo `qwen3.5:9b-q4_K_M` no ambiente institucional, o servidor pode retornar conteúdo vazio (`message.content` vazio), o que é capturado de forma controlada pelo `llm_client.py` (`O modelo retornou uma resposta vazia.`). A aplicação apresenta excelente desempenho e aderência estrutural quando alimentada com **notas `.md` enxutas e objetivas** (resumos de tópicos, fichas de estudo ou seções delimitadas).
+- **Acesso ao servidor LLM institucional:** O endpoint `https://llm-internal.softex:9001/v1` é restrito à rede interna dos containers hospedados no Devel LLM Portal; execuções locais via CLI fora do portal exigem apontar `LLM_BASE_URL` para uma API compatível acessível externamente.
+- **Ausência de histórico conversacional persistente:** Cada geração de roteiro é tratada como uma requisição independente (`system` + `user`), sem memória entre execuções sucessivas.
 
 ---
 
-## 7. Checklist do Nível Básico (`p0-basico`)
+## 9. Evidências de Execução
+
+- **Nível Básico (`p0-basico`):**
+  ![Evidência Nível Básico](resources/p0_basico_screenshoot.png)
+- **Nível Intermediário (`p0-intermediario`) — Interface Web (Gradio):**
+  ![Evidência Nível Intermediário Web](resources/p0_intermediario_screenshoot.png)
+- **Nível Intermediário (`p0-intermediario`) — CLI (Sucesso e Falhas Controladas):**
+  ![Evidência Nível Intermediário CLI](resources/p0_intermediraio_cli.png)
+  ![Evidência Falhas Controladas CLI](resources/p0_intermediario_cli_falhas_controladas.png)
+
+---
+
+## 10. Checklist de Evolução
+
+### Nível Básico (`p0-basico`) — Concluído
 
 - [x] Aplicação Python funcional integrada a um LLM via interface programática
-- [x] Prompt especializado e orientação inicial ao usuário implementados no `app.py`
-- [x] Dependências declaradas (`requirements.txt` / `Dockerfile`)
-- [x] Repositório versionado no GitHub (`p0_basico`)
-- [ ] Evidência de execução com entrada válida e resposta útil registrada
-- [ ] Tag `p0-basico` criada no repositório
+- [x] Dependências declaradas (`requirements.txt` e `Dockerfile`)
+- [x] Evidência de execução registrada e tag `p0-basico` publicada
 
----
+### Nível Intermediário (`p0-intermediario`) — Em conclusão
 
-## 8. Próximos Passos (Evolução Incremental)
+- [x] Separação de responsabilidades (`config.py`, `md_loader.py`, `prompt_builder.py`, `llm_client.py`, `cli.py`, `app.py`)
+- [x] Suporte a entrada via arquivo `.md` (Web e CLI)
+- [x] Externalização de configurações via `.env.example` e proteção de segredos no `.gitignore`
+- [x] Tratamento controlado de erros (entrada, configuração, credencial, rede, timeout e resposta vazia)
+- [x] Pull Request de `p0_intermediario` integrado à `main` e tag `p0-intermediario` publicada
 
-- **Nível Intermediário (`p0-intermediario`):** Modularizar o código por responsabilidades (entrada, leitura de `.md`, configuração, preparação de prompt, cliente LLM e tratamento de resposta), adicionar suporte a entrada de arquivos `.md` e modo CLI, externalizar variáveis com `.env.example`, implementar tratamento de erros e integrar via Pull Request.
-- **Nível Avançado (`p0-avancado`):** Permitir parametrização externa do modelo/geração, registrar logs sem expor dados sensíveis, adicionar testes automatizados sem chamada real à LLM e validar a reprodutibilidade em ambiente limpo.
+### Próximos Passos — Nível Avançado (`p0-avancado`)
+
+- [ ] Parametrização externa de geração (`max_tokens`, `temperature`, `top_p`) via variáveis de ambiente
+- [ ] Registro de logs estruturados sem expor chaves, tokens ou dados sensíveis
+- [ ] Testes automatizados executáveis sem chamada real ao LLM (`pytest` / `unittest`)
+- [ ] Validação completa em ambiente limpo seguindo apenas este `README.md` e entrega do `RELATORIO_EXECUCAO.md`
