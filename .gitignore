@@ -1,2 +1,4 @@
 *.tar
-.env
+.env*
+!.env.example
+.venv/

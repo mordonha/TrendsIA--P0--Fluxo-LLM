@@ -2,7 +2,7 @@
 
 Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de interface programática para transformar temas, textos e diretrizes enviados pelo usuário em roteiros estruturados para gravação de conteúdo audiovisual.
 
-> **Branch:** `p0_basico` | **Tag da etapa:** `p0-basico`
+> **Branch:** `p0_intermediario` | **Tag da etapa:** `p0-intermediario`
 
 ---
 
@@ -13,6 +13,8 @@ Aplicação em Python que integra um Modelo de Linguagem (LLM) por meio de inter
 - **Solução (Nível Básico):** Primeiro fluxo funcional da aplicação em Python conectada ao servidor LLM institucional (`qwen3.5:9b-q4_K_M`) via API compatível com OpenAI (`openai` SDK). Ao abrir a interface (`Gradio`), o assistente já apresenta uma mensagem inicial orientando quais informações enviar (tema, público-alvo e tempo de vídeo) e encapsula a entrada do usuário em um prompt especializado de roteirização.
 
 ![p0_basico_screenshoot](resources/p0_basico_screenshoot.png)
+
+- **Solução (Nível Intermediário):**
 
 ---
 
@@ -40,6 +42,8 @@ TrendsAI--Fluxo-LLM/
 ```
 
 _(Nota: Na evolução para o Nível Intermediário, o código será modularizado em arquivos separados por responsabilidade — configuração, leitura de arquivos `.md`, construção de prompt, cliente LLM e interface — além de tratamento explícito de erros.)_
+
+_(Nota: Na evolução para o Nível Avançado, ....)_
 
 ---
 
