@@ -1,5 +1,7 @@
 """Comunicação programática com o LLM e tratamento controlado de erros."""
 
+from typing import Any
+
 import httpx
 import openai
 
@@ -8,6 +10,21 @@ from config import AppConfig
 
 class LLMServiceError(Exception):
     """Erro controlado relacionado à autenticação, rede ou resposta do serviço LLM."""
+
+
+def _build_completion_payload(config: AppConfig, messages: list[dict[str, str]]) -> dict[str, Any]:
+    """Monta os argumentos da requisição ao endpoint chat.completions."""
+    payload: dict[str, Any] = {
+        "model": config.model,
+        "messages": messages,
+    }
+    if config.max_tokens is not None:
+        payload["max_tokens"] = config.max_tokens
+    if config.temperature is not None:
+        payload["temperature"] = config.temperature
+    if config.top_p is not None:
+        payload["top_p"] = config.top_p
+    return payload
 
 
 def generate_script_from_messages(config: AppConfig, messages: list[dict[str, str]]) -> str:
@@ -19,12 +36,10 @@ def generate_script_from_messages(config: AppConfig, messages: list[dict[str, st
         http_client=http_client,
         timeout=config.timeout,
     )
+    payload = _build_completion_payload(config, messages)
 
     try:
-        response = client.chat.completions.create(
-            model=config.model,
-            messages=messages,
-        )
+        response = client.chat.completions.create(**payload)
     except openai.AuthenticationError as exc:
         raise LLMServiceError("Credencial inválida ou não autorizada no serviço LLM.") from exc
     except openai.APITimeoutError as exc:

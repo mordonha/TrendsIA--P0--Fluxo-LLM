@@ -1,10 +1,11 @@
-""" Carregamento e validação das configurações de ambiente da aplicação."""
+"""Carregamento e validação das configurações de ambiente da aplicação."""
 
 import os
 from dataclasses import dataclass
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -16,7 +17,7 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class AppConfig:
-    """Parâmetros validados de conexão com o LLM e servidor web."""
+    """Parâmetros validados de conexão com o LLM, geração e servidor web."""
 
     base_url: str
     api_key: str
@@ -25,6 +26,44 @@ class AppConfig:
     verify_ssl: bool
     server_name: str
     server_port: int
+    max_tokens: int | None = None
+    temperature: float | None = None
+    top_p: float | None = None
+
+
+def _parse_optional_int(raw_value: str | None, var_name: str, min_value: int) -> int | None:
+    """Converte variável opcional para inteiro >= min_value ou retorna None se vazia."""
+    cleaned = (raw_value or "").strip()
+    if not cleaned:
+        return None
+    try:
+        parsed = int(cleaned)
+    except ValueError as exc:
+        raise ConfigError(f"{var_name} inválido ('{cleaned}'). Informe um número inteiro.") from exc
+    if parsed < min_value:
+        raise ConfigError(f"{var_name} inválido ('{parsed}'). Informe um valor maior ou igual a {min_value}.")
+    return parsed
+
+
+def _parse_optional_float_in_range(
+    raw_value: str | None,
+    var_name: str,
+    min_value: float,
+    max_value: float,
+) -> float | None:
+    """Converte variável opcional para float dentro de [min_value, max_value] ou retorna None."""
+    cleaned = (raw_value or "").strip()
+    if not cleaned:
+        return None
+    try:
+        parsed = float(cleaned)
+    except ValueError as exc:
+        raise ConfigError(f"{var_name} inválido ('{cleaned}'). Informe um número decimal.") from exc
+    if not (min_value <= parsed <= max_value):
+        raise ConfigError(
+            f"{var_name} fora do intervalo permitido ({min_value} a {max_value}): recebido '{parsed}'."
+        )
+    return parsed
 
 
 def load_config() -> AppConfig:
@@ -58,6 +97,20 @@ def load_config() -> AppConfig:
     except ValueError as exc:
         raise ConfigError(f"GRADIO_SERVER_PORT inválido ('{raw_port}').") from exc
 
+    max_tokens = _parse_optional_int(os.getenv("LLM_MAX_TOKENS"), "LLM_MAX_TOKENS", min_value=1)
+    temperature = _parse_optional_float_in_range(
+        os.getenv("LLM_TEMPERATURE"),
+        "LLM_TEMPERATURE",
+        min_value=0.0,
+        max_value=2.0,
+    )
+    top_p = _parse_optional_float_in_range(
+        os.getenv("LLM_TOP_P"),
+        "LLM_TOP_P",
+        min_value=0.0,
+        max_value=1.0,
+    )
+
     verify_ssl = raw_verify in {"1", "true", "yes", "sim"}
     return AppConfig(
         base_url=base_url,
@@ -67,4 +120,7 @@ def load_config() -> AppConfig:
         verify_ssl=verify_ssl,
         server_name=server_name,
         server_port=server_port,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        top_p=top_p,
     )
