@@ -17,7 +17,7 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class AppConfig:
-    """Parâmetros validados de conexão com o LLM, geração e servidor web."""
+    """Parâmetros validados de conexão com o LLM, geração, logs e servidor web."""
 
     base_url: str
     api_key: str
@@ -29,6 +29,10 @@ class AppConfig:
     max_tokens: int | None = None
     temperature: float | None = None
     top_p: float | None = None
+    log_level: str = "INFO"
+
+
+_VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
 
 def _parse_optional_int(raw_value: str | None, var_name: str, min_value: int) -> int | None:
@@ -64,6 +68,16 @@ def _parse_optional_float_in_range(
             f"{var_name} fora do intervalo permitido ({min_value} a {max_value}): recebido '{parsed}'."
         )
     return parsed
+
+
+def _parse_log_level(raw_value: str | None) -> str:
+    """Valida e normaliza LOG_LEVEL (padrão: INFO)."""
+    cleaned = (raw_value or "INFO").strip().upper()
+    if cleaned not in _VALID_LOG_LEVELS:
+        raise ConfigError(
+            f"LOG_LEVEL inválido ('{cleaned}'). Use um de: DEBUG, INFO, WARNING, ERROR, CRITICAL."
+        )
+    return cleaned
 
 
 def load_config() -> AppConfig:
@@ -110,6 +124,7 @@ def load_config() -> AppConfig:
         min_value=0.0,
         max_value=1.0,
     )
+    log_level = _parse_log_level(os.getenv("LOG_LEVEL"))
 
     verify_ssl = raw_verify in {"1", "true", "yes", "sim"}
     return AppConfig(
@@ -123,4 +138,5 @@ def load_config() -> AppConfig:
         max_tokens=max_tokens,
         temperature=temperature,
         top_p=top_p,
+        log_level=log_level,
     )
